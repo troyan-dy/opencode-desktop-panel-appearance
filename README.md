@@ -26,7 +26,7 @@ From the global OpenCode configuration directory (normally `~/.config/opencode`)
 git clone https://github.com/troyan-dy/opencode-desktop-panel-appearance.git local-themes/panel-appearance
 ```
 
-Add the following entries to the existing `plugins` array in your global `opencode.jsonc`:
+Add the following entry to the existing `plugins` array in your global `opencode.jsonc`:
 
 ```jsonc
 {

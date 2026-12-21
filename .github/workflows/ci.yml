@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Check CJS syntax
+        run: |
+          node --check build.cjs
+          node --check panel.cjs
+          node --check gui-experimental.cjs
+      - name: Check server.ts syntax
+        run: |
+          node -e 'const fs = require("node:fs"), m = require("node:module"); process.stdout.write(m.stripTypeScriptTypes(fs.readFileSync("server.ts", "utf8")));' | node --input-type=module --check
+      - name: Verify prebuilt GUI bundle matches panel.cjs
+        run: |
+          node - <<'EOF'
+          const fs = require("node:fs");
+          const src = fs.readFileSync("panel.cjs", "utf8");
+          const bundle = fs.readFileSync("gui-experimental.cjs", "utf8");
+          const marker = "/* @theme */ null";
+          const idx = src.indexOf(marker);
+          if (idx === -1) throw new Error("Theme placeholder not found in panel.cjs");
+          const prefix = src.slice(0, idx);
+          const suffix = src.slice(idx + marker.length);
+          if (!bundle.startsWith(prefix) || !bundle.endsWith(suffix)) {
+            throw new Error("gui-experimental.cjs is out of sync with panel.cjs");
+          }
+          const theme = JSON.parse(bundle.slice(prefix.length, bundle.length - suffix.length));
+          const icons = Object.keys(theme.iconDefinitions || {}).length;
+          const colors = Object.keys(theme.colors || {}).length;
+          if (icons === 0 || colors === 0) {
+            throw new Error(`Invalid theme bundle: ${icons} icons, ${colors} colors`);
+          }
+          console.log(`Verified bundle: ${icons} icons, ${colors} colors`);
+          EOF
